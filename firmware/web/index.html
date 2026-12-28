@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>NS-1メーター試運転</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bench:#26282a;--panel:light-dark(#ff5a1f,#d94a14);--ink:#120a06;--page:light-dark(#fff,#161718);--text:light-dark(#16181a,#ecebe6);--soft:light-dark(#5a5f63,#a9adb0);--rule:light-dark(#d8d9da,#3a3d40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+#phone{max-width:430px;margin:auto;padding:14px;border-radius:26px;box-shadow:0 0 0 1px var(--rule)}.phone{background:light-dark(#dcdad3,#0b0c0d)}.cap{max-width:430px;margin:0 auto 14px}.cap p{margin:4px 0 0}
+body{margin:0;background:var(--page);color:var(--text);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
+h1,h2{line-height:1.15;margin:0;font-weight:700}
+h1{font-size:20px;color:#fff}h2{font-size:26px}
+button{font:inherit;font-weight:700;min-height:48px;border:2px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main section{padding:clamp(14px,3vw,36px) max(16px,4vw)}
+.bench{background:var(--bench);padding-block:12px 14px!important;position:sticky;top:0;z-index:2}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:940px;margin:0 auto 10px}
+.head button{border-color:#fff;color:#fff;min-height:44px;font-size:15px}
+#case{position:relative;max-width:940px;margin:auto;background:#0b0c0d;border-radius:14px;padding:clamp(6px,1.6vw,18px);box-shadow:inset 0 0 0 1px #46494c,0 10px 24px #0007}
+#lcd{position:relative;aspect-ratio:800/480;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+canvas{display:block;width:100%;height:100%}
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:16px;margin:0}
+.panel{background:var(--panel);color:var(--ink)}
+.panel>div{max-width:940px;margin:auto;display:grid;gap:18px}
+#gas{min-height:72px;font-size:22px;background:var(--ink);color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#gas.on{background:#fff;color:var(--ink)}
+.sl{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-weight:700}
+.sl output{font:700 24px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0;margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.facts>div{max-width:940px;margin:auto;display:grid;gap:28px}
+.load{display:grid;gap:14px}
+.load p{margin:0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.load b{font:700 22px/1.2 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.load i{display:block;height:12px;border-radius:3px;background:var(--rule);overflow:hidden}
+.load i::before{content:"";display:block;height:100%;width:var(--w,0%);background:#ff5a1f}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 32px}
+.cols h3{margin:0 0 4px;font-size:18px}.cols ul{margin:0;padding-left:1.2em}.cols li{margin:4px 0}
+small{font-size:14px;color:var(--soft)}
+#big{display:none}
+body.big{overflow:hidden}
+body.big .bench{position:static}
+body.big #lcd{position:fixed;z-index:9;left:50%;top:50%;width:var(--bw);height:var(--bh);transform:translate(-50%,-50%) rotate(var(--rot))}
+body.big #big{display:block;position:fixed;inset:0;z-index:8;background:#000}
+#close{display:none}
+body.big #close{display:block;position:fixed;z-index:10;right:8px;bottom:8px;background:#000c;color:#fff;border-color:#fff;min-height:44px}
+@media(max-width:480px){.bench{padding-inline:8px!important}h1{font-size:18px;padding-left:6px}.two{grid-template-columns:1fr}}
+@media(max-height:560px){.bench{position:static}}
+.top{display:contents}
+@media(min-width:1080px){.mid{display:grid;grid-template-columns:minmax(440px,1fr) minmax(0,1.3fr)}.facts{align-content:start}.top{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(360px,1fr)}.bench{position:static;display:grid;align-content:center}.bench>*{width:100%}}
+</style></head><body>
+<main>
+<div class="top">
+<section class="bench">
+  <div class="head"><h1>NS-1メーター試運転</h1><button id="zoom">横向きで大きく見る</button></div>
+  <div id="case"><div id="lcd"><canvas id="cv" width="800" height="480" role="img" aria-label="メーターの画面。標準は大きい丸いタコと速度、スポーツは横長のタコと大きいギア段数と速度"></canvas><div id="dim"></div><p id="msg">画面プログラムを読み込み中</p></div></div>
+</section>
+<section class="panel"><div>
+  <div class="mode"><button id="mstd" aria-pressed="true">標準モード</button><button id="mspt" aria-pressed="false">スポーツモード</button></div>
+  <p><b>12,000回転を超えると速く点滅します（標準はタコメーター、スポーツは画面全体）。</b>光の点滅が苦手な人に見せる時は気をつけてください。</p>
+  <button id="gas">押してる間アクセルを開ける</button>
+  <button id="snd" aria-pressed="false">エンジン音を出す</button>
+  <label class="sl" for="rpm">回転数 <output id="rpmo"></output><input id="rpm" type="range" min="0" max="13000" step="100" value="1500"></label>
+  <label class="sl" for="speed">速度 <output id="speedo"></output><input id="speed" type="range" min="0" max="130" step="1" value="0"></label>
+  <div class="btns">
+    <button id="demo" aria-pressed="true">自動で走る</button><button id="open">オープニングを見る</button><button id="boot">電源を入れ直す</button>
+  </div>
+  <div class="two">
+    <label class="sl" for="water">水温 <output id="watero"></output><input id="water" type="range" min="20" max="125" step="1" value="68"></label>
+    <label class="sl" for="volt">電圧 <output id="volto"></output><input id="volt" type="range" min="9" max="16" step="0.1" value="13.8"></label>
+  </div>
+  <fieldset><legend>ランプを点けてみる</legend><div class="btns">
+    <button id="tl" aria-pressed="false">左ウインカー</button><button id="tr" aria-pressed="false">右ウインカー</button>
+    <button id="beam" aria-pressed="false">ハイビーム</button><button id="neu" aria-pressed="false">ニュートラル</button>
+    <button id="oil" aria-pressed="false">オイル残り少ない</button><button id="gasl" aria-pressed="false">燃料残り少ない</button>
+  </div></fieldset>
+  <fieldset><legend>わざと壊してみる</legend><div class="btns">
+    <button id="hot" aria-pressed="false">オーバーヒート</button><button id="low" aria-pressed="false">電圧低下</button>
+    <button id="cut" aria-pressed="false">回転信号を切る</button><button id="noise" aria-pressed="false">点火ノイズを混ぜる</button>
+    <button id="off" aria-pressed="false">センサーを外す</button><button id="cbad" aria-pressed="false">CDIの異常を出す</button><button id="coff" aria-pressed="false">CDIの線を外す</button>
+  </div></fieldset>
+</div></section>
+</div>
+<div class="mid">
+<section class="phone"><div class="cap"><h2>スマホの操作画面</h2><p>押すと、上のメーターが本当に変わります。</p></div><div id="phone"></div></section>
+<section class="facts"><div>
+  <div class="load"><h2>描画チップの余裕</h2>
+    <p>1画面の描画命令 <b id="c0"></b></p><i id="b0"></i>
+    <p>一番混む行の処理時間（推定） <b id="c1"></b></p><i id="b1"></i>
+    <small>液晶に載っているFT813の上限に対する、いま表示中の画面の使用量です。</small></div>
+  <div class="cols">
+    <div><h3>本番と同じもの</h3><ul><li>回転数、速度、距離、ギア段数、0-100の計算、針の動き、警告の判断</li><li>スマホとやり取りする文字の列と、操作の受け付け</li><li>描画チップに送る命令の列</li><li>800×480の配置と文字</li></ul></div>
+    <div><h3>ここだけの代役</h3><ul><li>点火と車輪のパルス、水温、電圧、気温9℃、CDIの報告、車体のランプは作り物</li><li>スマホとの間のBluetoothと配線（ここではページの中で直接つないでいる）</li><li>命令を絵にする部分は自作の代役で、文字や線の縁は実物と少し違うはず</li><li>夜の暗さは見た目の目安</li><li>エンジン音は計算で作った2スト単気筒の音で、実車の録音ではない。メーター本体からは鳴らない</li></ul></div>
+    <div><h3>仮の数字</h3><ul><li>レッドゾーン 12,000回転。標準はタコメーターだけが点滅、スポーツは赤の点滅</li><li>スポーツの画面の色 11,500回転でオレンジ、12,000回転で赤の点滅（1秒に約7.5回）。300回転下がって0.35秒で戻る</li><li>レブメーター 5,900〜11,600回転を300回転ごと、11,800で点滅</li><li>水温の警告 110℃</li><li>電圧の警告 11.8V未満と15.0V超えが3秒続いたら</li><li>車輪1回転 1,800mm、磁石6個</li><li>スプロケット 前15丁、後ろ41丁（後ろは純正の数）</li><li>満タンで100km、残り20kmで給油のランプ</li><li>オドの最初の値 25,437.8km</li></ul></div>
+  </div>
+</div></section>
+</div>
+</main>
+<div id="big"></div><button id="close">閉じる</button>
+<script src="gauge-wasm.js"></script>
+<script src="phone.js"></script>
+<script src="sound.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d',{alpha:false});
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S={rpm:calm?8400:1500,speed:calm?62:0,water:68,volt:13.8,demo:!calm,cut:false,noise:false,off:false,cbad:false,coff:false,tl:false,tr:false,beam:false,neu:false,oil:false};
+const toggles=['demo','cut','noise','off','cbad','coff','tl','tr','beam','neu','oil'];
+const phone=NS1Phone($('phone'),s=>{for(const c of s)wasm.phone_rx(c.charCodeAt(0))});
+let hold=calm?0:1.7,gas=false,coast=false,demoT=0,demoN=false,demoL=false,wasm=null,img=null,last=0,statT=0;
+
+// 自動: アイドリング → 6速まで加速 → 減速
+const ratio=[3.545,2.333,1.722,1.380,1.217,1.130],kph=(g,r)=>r*1.85*60/(4.117*41/15*ratio[g]*1000);   // 諸元の変速比で速度を出す
+const legs=[[1500,1500,1.6,0,0,1]];   // 回転 始め→終わり、秒、速度 始め→終わり、ニュートラルか
+let top0=0,r0=1500;
+[[11200,1.6],[11300,1.6],[11300,1.9],[12250,2.7],[11200,2.9],[11700,3.6]].forEach(([r1,d],i)=>{
+  if(i){const n=r0*ratio[i]/ratio[i-1];legs.push([r0,n,.16,top0,top0]);r0=n}
+  legs.push([r0,r1,d,i?top0:0,kph(i,r1),0,i?0:1]);top0=kph(i,r1);r0=r1});
+legs.push([r0,4000,3.2,top0,kph(5,4000),0,0,1],[4000,1500,1.6,kph(5,4000),0,0,0,1]);
+const total=legs.reduce((a,l)=>a+l[2],0);
+function demoAt(t){t%=total;for(const[a,b,d,v0,v1,n,go,tl]of legs){if(t<d){const x=t/d,y=b>a?1-(1-x)**1.6:x,r=a+(b-a)*y;demoN=!!n;demoL=!!tl;
+  return[r,go?Math.min(kph(0,r),v1*y*1.6):v0+(v1-v0)*y]}t-=d}return[1500,0]}   // goは発進。つながるまではクラッチを滑らせる
+
+function sync(){
+  $('rpm').value=S.rpm;$('speed').value=S.speed;$('speedo').textContent=Math.round(S.speed)+' km/h';$('water').value=S.water;$('volt').value=S.volt;
+  $('rpmo').textContent=Math.round(S.rpm/100)*100+' rpm';$('watero').textContent=S.water+' ℃';$('volto').textContent=(+S.volt).toFixed(1)+' V';
+  for(const k of toggles)$(k).setAttribute('aria-pressed',S[k]);
+  $('hot').setAttribute('aria-pressed',S.water>=110);$('low').setAttribute('aria-pressed',S.volt<11.8);
+}
+for(const k of toggles)$(k).onclick=()=>{S[k]=!S[k];if(k==='tl'&&S.tl)S.tr=false;if(k==='tr'&&S.tr)S.tl=false;if(k==='demo'){coast=!S.demo;demoT=0}sync()};
+$('hot').onclick=()=>{S.water=S.water>=110?68:114;sync()};
+$('low').onclick=()=>{S.volt=S.volt<11.8?13.8:11.2;sync()};
+$('gasl').onclick=()=>{if(wasm)wasm.set_left(wasm.stat(4)?-1:15)};
+for(const[b,l]of[['mstd',1],['mspt',3]])$(b).onclick=()=>{if(wasm)wasm.set_layout(l)};
+$('open').onclick=()=>{if(!wasm)return;S.rpm=S.speed=0;coast=false;S.demo=true;demoT=0;hold=1.7;wasm.set_engine(0,1,0);wasm.set_speed(0,1);wasm.power_on();wasm.set_layout(1);sync();$('lcd').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'})};   // エンジンを止めて電源を入れ直す。回っていると、本物と同じでオープニングは出ない
+$('boot').onclick=()=>{if(wasm){wasm.power_on();demoT=0;phone.open()}};
+$('rpm').oninput=e=>{S.demo=coast=false;S.rpm=+e.target.value;sync()};
+$('speed').oninput=e=>{S.demo=coast=false;S.speed=+e.target.value;sync()};
+$('water').oninput=e=>{S.water=+e.target.value;sync()};
+$('volt').oninput=e=>{S.volt=+e.target.value;sync()};
+const press=on=>{if(on===gas)return;gas=on;if(on)S.demo=false;else coast=true;$('gas').classList.toggle('on',on);sync()};
+for(const el of[$('gas'),$('lcd')]){
+  el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);press(true)};
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>press(false);
+  el.oncontextmenu=e=>e.preventDefault();
+}
+$('gas').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press(true)}};
+$('gas').onkeyup=$('gas').onblur=()=>press(false);
+
+// エンジン音。押すまでは何も鳴らさず、ページを離れたら消す
+let au=null,eng=null,open=.3,rpm0=0;
+function sound(on){
+  if(on&&!au){try{au=new(window.AudioContext||window.webkitAudioContext)();eng=NS1Sound(au)}catch{au=null;$('snd').textContent='このブラウザでは音を出せません';return}}
+  $('snd').setAttribute('aria-pressed',on);$('snd').textContent=on?'エンジン音を消す':'エンジン音を出す';
+  if(!au)return;
+  clearTimeout(sound.t);
+  if(on){try{navigator.audioSession.type='playback'}catch{}au.resume();eng.fade(.45)}   // iPhoneの消音スイッチが入っていても鳴らす
+  else{eng.fade(0);sound.t=setTimeout(()=>au.suspend(),250)}
+}
+$('snd').onclick=()=>sound($('snd').getAttribute('aria-pressed')!=='true');
+const hush=()=>{if($('snd').getAttribute('aria-pressed')==='true'){sound(false);clearTimeout(sound.t);au.suspend()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});addEventListener('pagehide',hush);
+function voice(s){                                  // アクセルの開き具合は、回転の上がり方から決める
+  const up=s>0?(S.rpm-rpm0)/s:0;rpm0=S.rpm;
+  const want=gas?1:up>400?1:up<-900?.08:S.rpm<2200?.2:.45;open+=(want-open)*Math.min(1,s*16);
+  if(au&&au.state==='running')eng.set(S.rpm,open);
+}
+
+function fit(){
+  const w=innerWidth,h=innerHeight,tall=h>w,k=Math.min((tall?h:w)/800,(tall?w:h)/480),r=document.body.style;
+  r.setProperty('--bw',800*k+'px');r.setProperty('--bh',480*k+'px');r.setProperty('--rot',tall?'90deg':'0deg');
+}
+const big=on=>{fit();document.body.classList.toggle('big',on);(on?$('close'):$('zoom')).focus({preventScroll:true})};
+$('zoom').onclick=()=>big(true);$('close').onclick=()=>big(false);
+addEventListener('resize',fit);addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('big'))big(false)});
+
+function frame(t){
+  requestAnimationFrame(frame);
+  const ms=Math.min(100,Math.max(0,t-last));last=t;
+  const s=ms/1000;
+  if(gas||!S.demo)hold=0;
+  if(hold>0){hold-=s;S.rpm=S.speed=0;demoN=true;demoL=false}   // キーを入れてからエンジンをかけるまで
+  else if(gas)S.rpm=Math.min(13200,S.rpm+(14500-S.rpm)*s*1.5);
+  else if(S.demo)[S.rpm,S.speed]=demoAt(demoT+=s);
+  else if(coast){S.rpm+=(1500-S.rpm)*s*2.2;if(Math.abs(S.rpm-1500)<20){S.rpm=1500;if(S.speed<.5){S.speed=0;coast=false}}}
+  if(gas||coast)S.speed+=((S.rpm<3000?kph(4,3000)*(S.rpm-1500)/1500:kph(4,S.rpm))-S.speed)*Math.min(1,s*8);   // 5速に入れたまま
+  voice(s);
+  wasm.set_engine(S.rpm,!S.cut,S.noise);
+  wasm.set_inputs(S.off?NaN:S.water,S.off?NaN:+S.volt,S.off?NaN:9);wasm.set_cdi(!S.coff,S.cbad);
+  wasm.set_speed(S.speed,!S.off);
+  {const f=t%700<350,D=S.demo&&!gas;wasm.set_lamps(f&&(S.tl||D&&demoL&&!S.tr),f&&S.tr,S.beam,S.neu||D&&demoN,S.oil)}
+  wasm.step(ms);wasm.render();
+  {let c,o='';while((c=wasm.phone_tx())>=0)o+=String.fromCharCode(c);if(o)phone.feed(o)}
+  cx.putImageData(img,0,0);
+  $('dim').style.opacity=1-(wasm.stat(3)/128)**(1/2.2);
+  if(t-statT>150){
+    statT=t;
+    if(gas||S.demo||coast){$('rpm').value=S.rpm;$('rpmo').textContent=Math.round(S.rpm/100)*100+' rpm';$('speed').value=S.speed;$('speedo').textContent=Math.round(S.speed)+' km/h'}
+    $('gasl').setAttribute('aria-pressed',!!wasm.stat(4));$('mstd').setAttribute('aria-pressed',wasm.stat(5)===1);$('mspt').setAttribute('aria-pressed',wasm.stat(5)===3);
+    const n=wasm.stat(0),l=wasm.stat(1);
+    $('c0').textContent=n+' / 2,048';$('b0').style.setProperty('--w',n/20.48+'%');
+    $('c1').textContent=Math.round(l/18.56)+'%';$('b1').style.setProperty('--w',l/18.56+'%');
+  }
+}
+async function start(saved){
+  if(saved&&typeof saved==='object')for(const k in S)if(typeof saved[k]===typeof S[k])S[k]=saved[k];
+  sync();
+  try{
+    const bin=Uint8Array.from(atob(GAUGE_WASM),c=>c.charCodeAt(0));
+    wasm=(await WebAssembly.instantiate(bin,{})).instance.exports;
+    wasm.__wasm_call_ctors();wasm.power_on();
+    img=new ImageData(new Uint8ClampedArray(wasm.memory.buffer,wasm.framebuffer(),800*480*4),800,480);
+    $('msg').remove();phone.open();last=performance.now();requestAnimationFrame(frame);
+  }catch(e){$('msg').textContent='このブラウザでは画面プログラムを動かせませんでした（'+e.message+'）'}
+}
+start();
+}
+</script>
+</body></html>

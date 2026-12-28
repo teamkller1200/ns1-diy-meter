@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.hex -text
+*.png binary
+*.pdf binary
+*.mp4 binary
+*.csv -text
+*.svg -text

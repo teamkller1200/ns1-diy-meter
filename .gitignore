@@ -1,0 +1,12 @@
+firmware/build/
+firmware/esp32s3/build/
+firmware/esp32s3/sdkconfig
+firmware/esp32s3/sdkconfig.old
+firmware/esp32s3/managed_components/
+__pycache__/
+*.pyc
+*.o
+*.yuv
+.DS_Store
+Thumbs.db
+.vscode/
