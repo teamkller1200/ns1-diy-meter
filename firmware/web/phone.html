@@ -1,14 +1,21 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NS-1メーター</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ecebe6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101112"><title>NS-1メーター</title>
 <!-- Bluetoothでメーターにつなぐ画面。httpsの場所に、phone.jsと一緒に置いて使う。iPhoneはBluefy（ブラウザアプリ）かbeacio（Safariの拡張）が要る。実機では未確認 -->
-<style>:root{color-scheme:light dark}body{margin:0;background:light-dark(#ecebe6,#101112);color:light-dark(#17181a,#f1f0ec);font:18px/1.5 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}header,main{max-width:560px;margin:auto;padding:12px 16px}header{display:flex;gap:12px;align-items:center}h1{font-size:20px;margin:0;flex:1}header button{font:inherit;font-weight:700;min-height:64px;padding:8px 18px;border-radius:14px;border:0;background:#d63f08;color:#fff}</style></head>
+<style>:root{color-scheme:light dark}html{-webkit-tap-highlight-color:transparent}body{margin:0;background:light-dark(#ecebe6,#101112);color:light-dark(#17181a,#f1f0ec);font:18px/1.5 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}header,main{max-width:560px;margin:auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}header{display:flex;gap:12px;align-items:center;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}main{padding-top:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}h1{font-size:20px;margin:0;flex:1}header button{font:inherit;font-weight:700;min-height:72px;min-width:88px;padding:8px 18px;border-radius:14px;border:0;background:light-dark(#d63f08,#ff6a2b);color:light-dark(#fff,#120600);touch-action:manipulation}header button:disabled{opacity:.55}</style></head>
 <body><header><h1>NS-1メーター</h1><button id="go">つなぐ</button></header><main id="m"></main>
 <script src="phone.js"></script><script>
-{const N=n=>`6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`,b=document.getElementById('go');let rx=null,dev=null;
-const enc=new TextEncoder(),ph=NS1Phone(document.getElementById('m'),async s=>{const u=enc.encode(s);for(let i=0;i<u.length;i+=20){const c=u.slice(i,i+20);await(rx.writeValueWithResponse?rx.writeValueWithResponse(c):rx.writeValue(c))}});
-b.onclick=async()=>{if(dev&&dev.gatt.connected){dev.gatt.disconnect();return}
+{const N=n=>`6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`,b=document.getElementById('go');let rx=null,dev=null,busy=false;
+const late=(p,ms,m)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error(m)),ms))]);
+const inOrder=f=>{let q=Promise.resolve();return t=>{const r=q.then(()=>f(t));q=r.catch(()=>{});return r}};
+const enc=new TextEncoder(),ph=NS1Phone(document.getElementById('m'),inOrder(async s=>{if(!rx)throw Error('接続が切れた');const u=enc.encode(s);for(let i=0;i<u.length;i+=20){const c=u.slice(i,i+20);await late(rx.writeValueWithResponse?rx.writeValueWithResponse(c):rx.writeValue(c),4000,'送信が止まりました')}}));
+b.onclick=async()=>{if(busy)return;if(dev&&dev.gatt.connected){dev.gatt.disconnect();return}
  if(!navigator.bluetooth){ph.close('このブラウザはBluetoothに対応していません。iPhoneなら、Bluefyというブラウザアプリで開いてください。');return}
- try{dev=await navigator.bluetooth.requestDevice({filters:[{services:[N(1)]}]});b.textContent='接続中…';const g=await dev.gatt.connect(),s=await g.getPrimaryService(N(1)),t=await s.getCharacteristic(N(3)),td=new TextDecoder();rx=await s.getCharacteristic(N(2));
-  t.addEventListener('characteristicvaluechanged',e=>ph.feed(td.decode(e.target.value)));await t.startNotifications();const me=dev;dev.addEventListener('gattserverdisconnected',()=>{if(me===dev){b.textContent='つなぐ';ph.close('接続が切れました。メーターはそのまま動いています。')}},{once:true});b.textContent='切る';ph.open()}
- catch(e){b.textContent='つなぐ';if(e.name!=='NotFoundError')ph.close('つなげませんでした: '+e.message)}}}
+ busy=true;b.disabled=true;let nd=null;
+ try{nd=await navigator.bluetooth.requestDevice({filters:[{services:[N(1)]}]});b.textContent='接続中…';
+  const g=await late(nd.gatt.connect(),12000,'電波が届きませんでした'),s=await g.getPrimaryService(N(1)),t=await s.getCharacteristic(N(3)),td=new TextDecoder();rx=await s.getCharacteristic(N(2));
+  t.addEventListener('characteristicvaluechanged',e=>ph.feed(td.decode(e.target.value)));await t.startNotifications();dev=nd;const me=nd;
+  nd.addEventListener('gattserverdisconnected',()=>{if(me===dev){dev=null;rx=null;b.textContent='つなぐ';ph.close('接続が切れました。メーターはそのまま動いています。')}},{once:true});
+  b.textContent='切る';ph.open()}
+ catch(e){if(nd){try{nd.gatt.disconnect()}catch{}}dev=null;rx=null;b.textContent='つなぐ';if(e.name!=='NotFoundError')ph.close('つなげませんでした: '+e.message)}
+ finally{busy=false;b.disabled=false}}}
 </script></body></html>
