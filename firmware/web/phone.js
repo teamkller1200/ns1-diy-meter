@@ -21,11 +21,11 @@ background:var(--bg);color:var(--ink);font:18px/1.45 "Hiragino Sans","Noto Sans 
 .ph dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}.ph dt{color:var(--sub)}.ph dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .ph details>div{display:grid;gap:14px;margin-top:14px}.ph summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
 .ph summary::after{content:"開く";margin-left:auto;color:var(--sub);font-weight:400;font-size:15px}.ph details[open] summary::after{content:"閉じる"}
-.ph .st{display:grid;grid-template-columns:1fr 64px 92px 64px;gap:8px;align-items:center}.ph .st output{text-align:center}
+.ph .st{display:grid;grid-template-columns:64px 1fr 64px;gap:8px;align-items:center}.ph .st .ed{display:grid;align-content:center;justify-items:center;line-height:1.2}.ph .st .ed>span{font-size:15px;font-weight:400;color:var(--sub)}.ph .st form{margin:0;position:relative}.ph .st form>span{position:absolute;inset:6px 0 auto;text-align:center;font-size:14px;line-height:1.3;color:var(--sub);pointer-events:none}.ph .st input{text-align:center;padding-top:26px}
 .ph input{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:14px;min-height:64px;padding:8px 12px;width:100%}
-.ph .tr{display:grid;justify-items:center;align-content:center;gap:1px;padding:4px 6px;line-height:1.2}.ph .tr span,.ph .tr i{font-size:14px;font-style:normal;font-weight:400;color:var(--sub)}.ph .tr b{font-size:24px;line-height:1.1;white-space:nowrap}.ph .tr small{font-size:14px;margin-left:3px}.ph .tr i{font-weight:700;color:inherit}.ph .trs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.ph .trs .tr{padding:4px 1px}.ph .trs .tr i{white-space:nowrap;letter-spacing:-.03em}.ph button[data-h],.ph button[data-h]:active{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1b0502)}.ph .tr[data-h] span{color:inherit}
+.ph .tr{display:grid;justify-items:center;align-content:center;gap:1px;padding:4px 6px;line-height:1.2}.ph .tr span,.ph .tr i{font-size:14px;font-style:normal;font-weight:400;color:var(--sub)}.ph .tr b{font-size:24px;line-height:1.1;white-space:nowrap}.ph .tr small{font-size:14px;margin-left:3px}.ph .tr i{font-weight:700;color:inherit}.ph .trs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.ph .trs .tr{padding:4px 1px}.ph .trs .tr i{white-space:nowrap;letter-spacing:-.03em}.ph button[data-h],.ph button[data-h]:active{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1b0502)}.ph .tr[data-h] span{color:inherit;font-weight:700}.ph .tr i:empty{display:none}
 .ph .msg{padding:12px 14px;border-radius:14px;background:var(--sel);outline:2px solid var(--red)}
-@media(max-width:480px){.ph .st{grid-template-columns:64px 1fr 64px}.ph .st>:first-child{grid-column:1/-1}.ph .big{font-size:28px}}`;
+@media(max-width:480px){.ph .big{font-size:28px}}`;
 const FAULT={128:'コンデンサの電圧が高すぎて昇圧を止めた',1024:'サイリスタが切れず充電できない',1:'走行中にピックアップの信号が切れた',16:'12Vが低いので点火を止めている',8:'使用中のカーブが壊れて見本に替わった',4:'保存データが壊れていた',64:'割り込みが遅れて点火を1回やめた',2:'点火の基準がノイズで乱れた',512:'後から来るパルス(D7)が来ていない',256:'停止入力が入っている',32:'電源が切れずに再起動した'};
 const STATE=['停止','同期待ち','始動','運転中','ピックアップの信号切れ'];
 const ERR={1:'命令の形が違う',3:'入れられる範囲の外',5:'走行中は変えられない',11:'メーターが知らない命令'};
@@ -34,16 +34,16 @@ const SET=[[3,'シフト表示の始まり','回転',100,1000,11800,0],[4,'シ�
 root.classList.add('ph');
 root.innerHTML=`<style>${css}</style>
 <div class="msg" role="alert" data-k="msg" hidden></div>
-<p data-k="run" hidden>走行中なので、変えられるのは表示と明るさだけです。</p>
+<p data-k="run" hidden>走行中は、表示と明るさだけ変えられます。</p>
 <section><div data-k="odob"><p class="s">オド</p><p class="n big"><span data-k="odo">--</span><small> km</small></p></div>
-<div class="trs" data-k="trips"><button class="tr" data-k="ta"><span>トリップA</span><b class="n"><em data-k="trip" style="font-style:normal">--</em><small>km</small></b><i>0に戻す</i></button><button class="tr" data-k="tb" hidden><span>トリップB</span><b class="n"><em data-k="tripb" style="font-style:normal">--</em><small>km</small></b><i>0に戻す</i></button><button class="tr" data-k="fuel"><span>給油まで</span><b class="n"><em data-k="left" style="font-style:normal">--</em><small>km</small></b><i>満タンに戻す</i></button></div>
+<div class="trs" data-k="trips"><button class="tr" data-k="ta" data-r="0に戻す" aria-description="2回押すと0に戻す"><span>トリップA</span><b class="n"><em data-k="trip" style="font-style:normal">--</em><small>km</small></b><i></i></button><button class="tr" data-k="tb" data-r="0に戻す" aria-description="2回押すと0に戻す" hidden><span>トリップB</span><b class="n"><em data-k="tripb" style="font-style:normal">--</em><small>km</small></b><i></i></button><button class="tr" data-k="fuel" data-r="満タンに戻す" aria-description="2回押すと満タンに戻す"><span>給油まで</span><b class="n"><em data-k="left" style="font-style:normal">--</em><small>km</small></b><i></i></button></div>
 <div class="two" data-k="tinfo"><div><p class="s">Aの平均速度と走行時間</p><p class="n"><b data-k="avg">--</b> km/h<br><b data-k="tm">--</b></p></div><div data-k="tib" hidden><p class="s">Bの平均速度と走行時間</p><p class="n"><b data-k="avgb">--</b> km/h<br><b data-k="tmb">--</b></p></div></div></section>
 <section><h2>記録</h2><p data-k="runs" role="status">--</p><div class="pk" data-k="pk"><span>最高回転</span><b class="n" data-k="peak">--</b><button data-k="preset" aria-label="最高回転を消す">消す</button></div><ol data-k="list"></ol><button data-k="clear" hidden>記録を全部消す</button></section>
 <section><h2>CDI</h2><p data-k="cst" class="s">CDIの報告を待っています。</p><dl data-k="cdi" hidden></dl></section>
 <section><h2>メーターの表示</h2><div class="two" data-k="lay"><button data-v="1">標準</button><button data-v="3">スポーツ</button><button data-v="0">数字一覧</button><button data-v="2">CDI</button></div>
 <h2>明るさ</h2><div class="seg" data-k="dim"><button data-v="0">自動</button><button data-v="1">昼</button><button data-v="2">夜</button></div></section>
 <section><details><summary>設定</summary><div><p class="s" data-k="lock"></p><div data-k="set" style="display:grid;gap:12px"></div>
-<form data-k="odof" style="display:grid;gap:8px"><label for="ns1odo">オドを純正の距離に合わせる（km）</label><div style="display:grid;grid-template-columns:1fr auto;gap:10px"><input id="ns1odo" data-k="odoi" inputmode="decimal" autocomplete="off"><button>合わせる</button></div></form></div></details></section>`;
+<form data-k="odof" style="display:grid;gap:8px"><label for="ns1odo" data-k="odol">オド（km）</label><div style="display:grid;grid-template-columns:1fr auto;gap:10px"><input id="ns1odo" data-k="odoi" inputmode="decimal" autocomplete="off"><button data-k="odogo" style="min-width:140px">合わせる</button></div></form></div></details></section>`;
 const $=k=>root.querySelector(`[data-k="${k}"]`);
 const crc=s=>{let c=0xFFFF;for(let j=0;j<s.length;j++){c^=s.charCodeAt(j)<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1^0x1021)&0xFFFF:c<<1&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
 let on=false,d=null,cfg=null,recs=[],cdi=null,cdiAt=0,lastAt=0,sig='',buf='',rid=0,epoch=0,shown='';
@@ -80,10 +80,10 @@ function status(){
   $('odo').textContent=d?km(d.odo):'--';$('trip').textContent=d?km(d.trip):'--';$('avg').textContent=d&&d.avg||'--';$('tm').textContent=d?hm(d.tm):'--';
   if(d){const b=d.trb!==undefined;$('tb').hidden=$('tib').hidden=!b;if(b){$('tripb').textContent=km(d.trb);$('avgb').textContent=d.avb||'--';$('tmb').textContent=hm(d.tmb)}}else{$('tripb').textContent=$('avgb').textContent=$('tmb').textContent='--'}   // Bを送ってこない古いメーターでは、Bを出さない（古いメーターにBの命令を送るとAが消えるため）
   $('left').textContent=d&&d.v>=0?d.left:'--';$('peak').textContent=d&&d.peak?d.peak.toLocaleString('en')+' 回転':'--';
-  $('runs').textContent=!d?'--':d.v<0?'0-100は、速度のセンサーが付くと計れます。':d.st===1?'0-100の準備OK。発進すると計ります。':d.st===2?'0-100を計測中 '+(d.ms/1000).toFixed(1)+' s':d.v>0?'0-100は、一度止まると計れます。':'0-100は、もう少しで準備できます。';
+  $('runs').textContent=!d?'--':d.v<0?'0-100 速度センサーなし':d.st===1?'0-100 準備OK':d.st===2?'0-100 計測中 '+(d.ms/1000).toFixed(1)+' s':d.v>0?'0-100 停止待ち':'0-100 準備中';
   const lk=!on||!cfg||!d,mv=moving();
   for(const b of root.querySelectorAll('button,input'))b.disabled=lk||(mv&&!b.closest('[data-k=lay],[data-k=dim]'))||b.dataset.off==='1';
-  $('run').hidden=!mv;$('lock').textContent=mv?'走行中は変えられません。止まると変えられます。':'';
+  $('run').hidden=!mv;$('lock').textContent='';
   if(cfg&&d&&(cfg[1]!==d.lay||cfg[2]!==d.dim)){cfg[1]=d.lay;cfg[2]=d.dim;draw()}
 }
 function cdiView(){
@@ -100,19 +100,32 @@ function list(){
   $('clear').hidden=recs.length<2;status()}
 function draw(){
   for(const[k,i]of[['lay',1],['dim',2]])for(const b of $(k).children)b.setAttribute('aria-pressed',!!cfg&&cfg[i]===+b.dataset.v);
-  if(cfg)$('set').innerHTML=SET.map(([k,n,u,,lo,hi,f])=>{const v=cfg[k],L=k===4?Math.max(lo,cfg[3]+1200):lo,H=k===3?cfg[4]-1200:hi;return`<div class="st"><span>${n}</span><button data-s="${k}" data-d="-1" data-off="${v<=L?1:0}" aria-label="${n}を下げる">−</button><output class="n">${f?(v/10).toFixed(1):v}<br><small class="s">${u}</small></output><button data-s="${k}" data-d="1" data-off="${v>=H?1:0}" aria-label="${n}を上げる">＋</button></div>`}).join('');
+  if(cfg)$('set').innerHTML=SET.map(([k,n,u,,lo,hi,f])=>{const v=cfg[k],L=k===4?Math.max(lo,cfg[3]+1200):lo,H=k===3?cfg[4]-1200:hi;return`<div class="st"><button data-s="${k}" data-d="-1" data-off="${v<=L?1:0}" aria-label="${n}を下げる">−</button><button type="button" class="ed" data-e="${k}" aria-label="${n}、${f?(v/10).toFixed(1):v}${u}。押すと数字を入れる"><span>${n}</span><output class="n">${f?(v/10).toFixed(1):v}<br><small class="s">${u}</small></output></button><button data-s="${k}" data-d="1" data-off="${v>=H?1:0}" aria-label="${n}を上げる">＋</button></div>`}).join('');
   status()}
 // 消す、0に戻すボタンは全部これ: 1回目で赤い「もう一度押す」に変わり、3秒以内の2回目で動く。触れた弾みの二度押し（0.4秒以内）は数えない。ほかのボタンを押すと、先の方は取り消し
 let disarm=()=>{};
-function twice(b,fn,fin=''){const t=b.querySelector('i')||b,lab=t.textContent;let h=0,at=0,done=0;
-  const name=()=>{t.textContent=h?'もう一度押す':done?fin:lab},off=()=>{clearTimeout(h);h=0;delete b.dataset.h;name()};
-  b.onclick=()=>{const now=performance.now();if(!h){disarm();disarm=off;at=now;done=0;b.dataset.h=1;h=setTimeout(off,3000);name();return}if(now-at<400)return;
+// chk: 1回目に押した時の検査。falseなら何もしない。undo: 取り消した時の後始末
+function twice(b,fn,fin='',chk=()=>true,undo=()=>{}){const t=b.querySelector('i')||b,lab=t.textContent,r=b.dataset.r,c=r&&b.querySelector('span'),cap=c&&c.textContent;   // data-r = ふだんは出さず、1回目に押した時だけ名前の所に出す、することの名前
+  let h=0,at=0,done=0;
+  const name=()=>{t.textContent=h?'もう一度押す':done?fin:lab;if(c)c.textContent=h?r:cap},off=()=>{clearTimeout(h);h=0;delete b.dataset.h;name();undo()};
+  b.onclick=()=>{const now=performance.now();if(!h){if(chk()===false)return;disarm();disarm=off;at=now;done=0;b.dataset.h=1;h=setTimeout(off,3000);name();return}if(now-at<400)return;
     off();act(async()=>{await fn();if(!fin)return;done=1;name();setTimeout(()=>{done=0;name()},2000)})}}
 twice($('ta'),()=>ask('MT'),'戻しました');twice($('tb'),()=>ask('MT',1),'戻しました');twice($('fuel'),()=>ask('MF'),'戻しました');
 twice($('preset'),()=>ask('MP'),'消しました');twice($('clear'),()=>ask('MX',0));
 for(const[k,i]of[['lay',1],['dim',2]])$(k).onclick=e=>{const b=e.target.closest('button');if(b)act(async()=>{await ask('MS',i,b.dataset.v);cfg[i]=+b.dataset.v;draw()})};
-$('set').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.s,q=SET.find(x=>x[0]===k),v=Math.max(q[4],Math.min(q[5],cfg[k]+q[3]*b.dataset.d));act(async()=>{await ask('MS',k,v);cfg[k]=v;const f=document.activeElement===b;draw();if(f)$('set').querySelector(`[data-s="${k}"][data-d="${b.dataset.d}"]`).focus()})};
-$('odof').onsubmit=e=>{e.preventDefault();const t=$('odoi').value.normalize('NFKC').replace(/,/g,'').trim(),v=Math.round(parseFloat(t)*10);if(!/^\d{1,6}(\.\d*)?$/.test(t)){say('オドは数字で入れてください（例: 25437.8）。');return}act(async()=>{await ask('MS',10,v);$('odoi').value='';$('odoi').blur()})};
+$('set').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.e){edit(b);return}const k=+b.dataset.s,q=SET.find(x=>x[0]===k),v=Math.max(q[4],Math.min(q[5],cfg[k]+q[3]*b.dataset.d));act(async()=>{await ask('MS',k,v);cfg[k]=v;const f=document.activeElement===b;draw();if(f)$('set').querySelector(`[data-s="${k}"][data-d="${b.dataset.d}"]`).focus()})};
+// 数字を押すと、その場で数字を入れられる。範囲の外は断って、入れられる範囲を出す。空のまま閉じると変えない
+function edit(b){const k=+b.dataset.e,q=SET.find(x=>x[0]===k),z=q[6]?10:1,lo=k===4?Math.max(q[4],cfg[3]+1200):q[4],hi=k===3?cfg[4]-1200:q[5],fm=document.createElement('form'),h=document.createElement('span'),i=document.createElement('input');
+  i.inputMode='decimal';i.autocomplete='off';i.placeholder=(cfg[k]/z).toFixed(q[6]);i.setAttribute('aria-label',`${q[1]}（${q[2]}）`);h.textContent=q[1];fm.append(h,i);b.replaceWith(fm);i.focus();let end=0;
+  const fin=()=>{if(end)return;end=1;const t=i.value.normalize('NFKC').replace(/,/g,'').trim(),v=Math.round(parseFloat(t)*z);if(!t){draw();return}
+    if(!/^\d+(\.\d*)?$/.test(t)||v<lo||v>hi){say(`${q[1]}は、${lo/z}〜${hi/z}${q[2]}で入れてください。`);draw();return}
+    act(async()=>{try{await ask('MS',k,v);cfg[k]=v}finally{draw()}})};
+  fm.onsubmit=e=>{e.preventDefault();fin()};i.onblur=fin}
+// オドは取り返しがつかないので、前と後の数字を見せて2回押し。書き直したら取り消し
+const ODO='オド（km）';let odoV=null;
+$('odof').onsubmit=e=>e.preventDefault();$('odoi').oninput=()=>disarm();
+twice($('odogo'),async()=>{await ask('MS',10,odoV);$('odoi').value=''},'合わせました',()=>{const t=$('odoi').value.normalize('NFKC').replace(/,/g,'').trim();if(!/^\d{1,6}(\.\d*)?$/.test(t)){say('オドは数字で入れてください（例: 25437.8）。');return false}
+  say('');odoV=Math.round(parseFloat(t)*10);$('odoi').blur();$('odol').textContent=`${km(d.odo)} → ${km(odoV)} km`},()=>{$('odol').textContent=ODO});
 setInterval(()=>{if(on&&d&&performance.now()-lastAt>2000){d=null;say('メーターからの報告が止まりました。');status()}cdiView()},250);
 draw();
 return{feed,open,close};
