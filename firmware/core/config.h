@@ -3,6 +3,7 @@
 #include <stdint.h>
 namespace ns1 {
 constexpr int kLamps = 20;
+enum class BtnAct : uint8_t { None, View, TripSel, TripReset };   // 何もしない、標準とスポーツの切り替え、出すトリップのA/B切り替え、出ているトリップを0に戻す（停止中だけ）
 struct Config {
   // ---- 回転数 ----
   float pulses_per_rev = 1.0f;       // 仮: 2スト単気筒は普通1回転1点火。純正タコの信号線は未測定
@@ -39,6 +40,17 @@ struct Config {
   float volt_high = 15.0f;           // 仮: 過電圧の警告とバーの赤い部分
   float volt_hyst = 0.3f;
   uint32_t volt_warn_delay_ms = 3000;// セル始動中の一瞬の落ち込みでは鳴らさない
+  // ---- ハンドルのボタン（あとから付ける。CDIのカーブ切り替えは入れない）----
+  BtnAct btn_short = BtnAct::View;       // 1回押す
+  BtnAct btn_double = BtnAct::TripSel;   // 2回押す
+  BtnAct btn_long = BtnAct::TripReset;   // 長押しして離す
+  uint32_t btn_double_ms = 300;      // 離してから、これだけ2回目を待つ。1回押しの反応はこの分だけ遅れる
+  uint32_t btn_steady_ms = 40;       // これだけ同じ状態が続いたら本物。弾みとノイズを捨てる
+  uint32_t btn_short_ms = 800;       // ここまでなら「短い」。長押しとの間はどちらにもしない
+  uint32_t btn_long_ms = 1500, btn_stuck_ms = 6000;   // この間で離したら「長押し」。それより長いのは線のショートとみなす
+  uint32_t btn_arm_ms = 500;         // 電源を入れてから、これだけ離れているのを見て受け付け始める
+  uint32_t btn_bad_ms = 3000;        // ショートやばたつきの後は、これだけ落ち着くまで受け付けない
+  int btn_edges_max = 12;            // 短い間に入り切りがこれを超えたら、ばたつき（0.5秒ごとに1つ忘れる）
   // ---- 見た目 ----
   uint32_t open_ms = 1450;           // 標準の、電源を入れた時の動きの長さ
   uint32_t sweep_ms = 1800;          // ほかの表示で、起動時に針が往復する時間

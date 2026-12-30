@@ -6,15 +6,19 @@ constexpr uint16_t kLampFaults = 0x6FF, kRedFaults = 0x080 | 0x400 | 0x001 | 0x0
 constexpr uint32_t kMagic = 0x314D534E;   // "NSM1"
 constexpr uint64_t kOdoMax = 999999900000ull;   // 999,999.9 km
 enum Err { kForm = 1, kRange = 3, kMoving = 5, kUnknown = 11 };   // 番号の意味はCDIと同じ
+static int avg(uint64_t mm, uint32_t ms) { return ms > 5000 ? (int)((mm * 36 / ms + 5) / 10) : 0; }   // mm/ms×3.6
 static uint16_t sum(const Saved& s) { return crc16((const uint8_t*)&s, (int)sizeof(Saved) - 2); }
 void Meter::power_on(uint64_t now, const Saved* s) {
   cfg_ = Config();
   load_failed_ = false;
-  if (s && s->magic == kMagic && s->ver == 2 && s->size == sizeof(Saved) && sum(*s) == s->crc) s_ = *s;
-  else {
+  if (s && s->magic == kMagic && (s->ver == 2 || s->ver == 3) && s->size == sizeof(Saved) && sum(*s) == s->crc) {
+    s_ = *s;
+    if (s_.trip_sel > 1) s_.trip_sel = 0;
+    if (s_.ver == 2) { s_.ver = 3; reset_trip_b(); }              // トリップBがなかった頃の保存。オド、A、記録、設定はそのまま、Bは0から
+  } else {
     load_failed_ = s != nullptr;
     s_ = Saved{};
-    s_.magic = kMagic; s_.ver = 2; s_.size = sizeof(Saved);
+    s_.magic = kMagic; s_.ver = 3; s_.size = sizeof(Saved);
     s_.shift_first = (uint16_t)cfg_.shift_first_rpm; s_.shift_flash = (uint16_t)cfg_.shift_flash_rpm;
     s_.water_hot = (uint16_t)cfg_.water_hot_c;
     s_.volt_low10 = (uint16_t)roundi(cfg_.volt_low * 10); s_.volt_high10 = (uint16_t)roundi(cfg_.volt_high * 10);
@@ -23,11 +27,11 @@ void Meter::power_on(uint64_t now, const Saved* s) {
     s_.teeth_front = (uint8_t)cfg_.teeth_front; s_.teeth_rear = (uint8_t)cfg_.teeth_rear; s_.fuel_km = (uint16_t)cfg_.fuel_km;
   }
   apply();
-  gauge_.power_on(now); motion_.reset(); gear_.reset(); last_ = now; still_at_ = 0; fresh_ = true;
+  gauge_.power_on(now); motion_.reset(); gear_.reset(); btn_.reset(); last_ = now; still_at_ = 0; fresh_ = true;
   v_ = View{}; v_.speed = -1;
   now_ = now; clock_ = clock_at_ = status_at_ = cdi_at_ = run_at_ = save_at_ = 0; run_ms_ = 0;
   saved_mm_ = s_.dist_mm;
-  dirty_ = run_best_ = was_moving_ = false;
+  dirty_ = run_best_ = was_moving_ = btn_moved_ = false;
   cdi_ = CdiInfo{}; cdi_shown_ = 0; fault_at_ = 0;
   th_ = tt_ = 0; i_ = j_ = LineIn();
 }
@@ -60,7 +64,7 @@ void Meter::line(const LineIn& in_, bool commands) {
   int64_t id = 0;
   if (!in_.num(1, &id)) return;
   int err = 0;
-  const bool moving = v_.speed > 0 || (gauge_.rpm().valid() && v_.speed < 0);   // 速度が分からない時は、エンジンが回っていたら断る
+  const bool moving = this->moving();
   switch (h[1]) {
     case 'G': {                                                  // 今の設定
       o_.begin("MV"); o_.add(id); o_.add(1); o_.add(s_.layout); o_.add(s_.dim); o_.add(s_.shift_first); o_.add(s_.shift_flash);
@@ -103,8 +107,13 @@ void Meter::line(const LineIn& in_, bool commands) {
       if (!err) { apply(); dirty_ = true; }
       break;
     }
-    case 'T': if (moving) err = kMoving; else { s_.trip_from_mm = s_.dist_mm; s_.trip_ms = 0; dirty_ = true; } break;
-    case 'F': if (moving) err = kMoving; else { s_.fuel_from_mm = s_.dist_mm; dirty_ = true; } break;   // 満タンにした
+    case 'T':                                                    // トリップを0に。0か省略がA（給油までの距離も満タンに戻る）、1がB
+      if (*in_.str(2) && !in_.num(2, &a)) err = kForm;
+      else if (a < 0 || a > 1) err = kRange;
+      else if (moving) err = kMoving;
+      else { if (a) reset_trip_b(); else reset_trip_a(); dirty_ = true; }
+      break;
+    case 'F': if (moving) err = kMoving; else { reset_trip_a(); dirty_ = true; } break;   // 満タンにした。トリップAも0に戻る
     case 'P': gauge_.reset_peak(); break;
     case 'X':                                                    // 記録を消す。0なら全部
       if (!in_.num(2, &a)) err = kForm;
@@ -125,11 +134,24 @@ void Meter::line(const LineIn& in_, bool commands) {
 void Meter::push_status() {
   o_.begin("MD"); o_.add("d");
   o_.add(is_nan(motion_.speed()) ? -1 : (int64_t)roundi(motion_.speed() * 10));   // 0.1km/h単位
-  o_.add(v_.odo_100m); o_.add(v_.trip_100m); o_.add(v_.peak_rpm);
+  o_.add(v_.odo_100m); o_.add((uint32_t)(trip_a_mm() / 100000 % 100000)); o_.add(v_.peak_rpm);   // トリップは、本体にBを出していてもAの分
   o_.add((int64_t)motion_.run().state()); o_.add(motion_.run().elapsed_ms(now_));
   o_.add(s_.nrun); o_.add(s_.nrun ? s_.run[0].id : 0); o_.add(s_.layout); o_.add(s_.dim); o_.add(v_.clock_min);
-  o_.add(v_.avg_kmh); o_.add(v_.trip_min); o_.add(v_.range_km); o_.add(v_.gear);
+  o_.add(avg(trip_a_mm(), s_.trip_ms)); o_.add(s_.trip_ms / 60000); o_.add(v_.range_km); o_.add(v_.gear);
+  o_.add((uint32_t)(trip_b_mm() / 100000 % 100000)); o_.add(avg(trip_b_mm(), s_.trip_b_ms)); o_.add(s_.trip_b_ms / 60000);   // トリップB
   send();
+}
+// ハンドルのボタン。割り当ては config.h の btn_short、btn_double、btn_long
+void Meter::button(Button::Event e) {
+  const BtnAct a = e == Button::Short ? cfg_.btn_short : e == Button::Double ? cfg_.btn_double : e == Button::Long ? cfg_.btn_long : BtnAct::None;
+  const bool hidden = v_.run_show && (Layout)s_.layout != Layout::Ride;   // 標準以外は、0-100の結果を出す10秒間、トリップが隠れる。見えない物は動かさない
+  if (a == BtnAct::None || (a != BtnAct::View && hidden)) return;
+  if (a == BtnAct::View) s_.layout = (uint8_t)((Layout)s_.layout == Layout::Ride ? Layout::Sport : Layout::Ride);   // ほかの表示の時は標準へ
+  else if (a == BtnAct::TripSel) s_.trip_sel ^= 1;
+  else if (btn_moved_ || moving()) return;                       // 0に戻すのは停止中だけ。押している間に少しでも走ったら戻さない
+  else if (s_.trip_sel) reset_trip_b();
+  else reset_trip_a();
+  dirty_ = true;
 }
 const View& Meter::update(uint64_t now, Inputs in) {
   now_ = now;
@@ -137,7 +159,7 @@ const View& Meter::update(uint64_t now, Inputs in) {
   s_.dist_mm += motion_.take_mm();
   const uint32_t dt = now > last_ ? (uint32_t)((now - last_) / 1000) : 0;
   last_ += (uint64_t)dt * 1000;
-  if (motion_.speed() > 0 && dt < 1000) s_.trip_ms += dt;
+  if (motion_.speed() > 0 && dt < 1000) { s_.trip_ms += dt; s_.trip_b_ms += dt; }
   uint32_t a, b;
   if (motion_.run().take(&a, &b)) {
     run_best_ = true;
@@ -156,16 +178,22 @@ const View& Meter::update(uint64_t now, Inputs in) {
     cdi_.live = false;
     if (cdi_.sig == Signal::Ok) cdi_.sig = (float)cdi_.rpm > cfg_.lost_rpm ? Signal::Lost : Signal::Stopped;   // 走行中に途切れた
   }
+  const Button::Event e = btn_.update(now, in.button);
+  if (btn_.down() && (moving() || motion_.speed() > 0)) btn_moved_ = true;
+  if (e != Button::None) button(e);
+  if (!btn_.down()) btn_moved_ = false;
   in.cdi = cdi_;
   in.layout = (Layout)s_.layout; in.dim = (Dim)s_.dim;
   in.speed_kmh = motion_.speed();
   if (clock_) in.clock_min = (int)(local_min() % 1440);
   v_ = gauge_.update(now, in);
   v_.odo_100m = (uint32_t)((odo_mm() > kOdoMax ? kOdoMax : odo_mm()) / 100000);
-  v_.trip_100m = (uint32_t)((s_.dist_mm - s_.trip_from_mm) / 100000 % 100000);    // 9999.9の次は0
-  const uint64_t trip = s_.dist_mm - s_.trip_from_mm;
-  v_.avg_kmh = s_.trip_ms > 5000 ? (int)((trip * 36 / s_.trip_ms + 5) / 10) : 0;    // mm/ms×3.6
-  v_.trip_min = (int)(s_.trip_ms / 60000);
+  v_.trip_b = s_.trip_sel;                                        // 本体に出す方。距離、平均速度、走行時間をまとめて替える
+  const uint64_t trip = v_.trip_b ? trip_b_mm() : trip_a_mm();
+  const uint32_t tms = v_.trip_b ? s_.trip_b_ms : s_.trip_ms;
+  v_.trip_100m = (uint32_t)(trip / 100000 % 100000);              // 9999.9の次は0
+  v_.avg_kmh = avg(trip, tms);
+  v_.trip_min = (int)(tms / 60000);
   v_.range_km = (int)(left_mm() / 1000000);
   if (cfg_.wheel_ppr > 0 && v_.range_km <= cfg_.fuel_low_km) v_.fuel = true;
   v_.gear = gear_.update(dt, v_.rpm, motion_.speed(), cfg_);

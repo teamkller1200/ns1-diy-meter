@@ -24,6 +24,7 @@ static Inputs read_inputs() {
   Inputs in = {NAN, NAN, NAN, NAN, -1, Dim::Auto, Layout::Ride};
   in.turn_l = !gpio_get_level(PIN_TURN_L); in.turn_r = !gpio_get_level(PIN_TURN_R); in.beam = !gpio_get_level(PIN_BEAM);
   in.neutral = !gpio_get_level(PIN_NEUTRAL); in.oil_low = !gpio_get_level(PIN_OIL);
+  in.button = !gpio_get_level(PIN_BUTTON);
   return in;
 }
 
@@ -60,7 +61,7 @@ extern "C" void app_main() {
   ESP_ERROR_CHECK(gpio_install_isr_service(ESP_INTR_FLAG_IRAM));
   ESP_ERROR_CHECK(gpio_isr_handler_add(PIN_TACH, on_pulse, &tach));
   ESP_ERROR_CHECK(gpio_isr_handler_add(PIN_WHEEL, on_pulse, &wheel));
-  io.pin_bit_mask = 1ULL << PIN_TURN_L | 1ULL << PIN_TURN_R | 1ULL << PIN_BEAM | 1ULL << PIN_NEUTRAL | 1ULL << PIN_OIL;
+  io.pin_bit_mask = 1ULL << PIN_TURN_L | 1ULL << PIN_TURN_R | 1ULL << PIN_BEAM | 1ULL << PIN_NEUTRAL | 1ULL << PIN_OIL | 1ULL << PIN_BUTTON;
   io.intr_type = GPIO_INTR_DISABLE;
   ESP_ERROR_CHECK(gpio_config(&io));
   uart_open(UART_NUM_1, PIN_XIAO_TX, PIN_XIAO_RX, GPIO_PULLUP_ONLY);

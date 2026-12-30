@@ -21,6 +21,7 @@ struct Inputs {               // つながっていないものはNaN / -1のま
   float speed_kmh = __builtin_nanf("");
   CdiInfo cdi = {};
   bool turn_l = false, turn_r = false, beam = false, neutral = false, oil_low = false;   // 車体のランプの線。点いている間true
+  bool button = false;        // ハンドルのボタンの線がGNDにつながっている間true。付いていなければfalseのまま
 };
 struct Opening {              // 標準の画面が黒から順に出てくる途中の様子。onがfalseなら普段の画面
   bool on;
@@ -50,7 +51,8 @@ struct View {
   int range_km, avg_kmh, trip_min;                 // 給油までの目安、トリップの平均速度と走行時間（分）
   bool stopped;               // 止まっている間。ギアの代わりに距離や平均を出す
   int peak_rpm;               // 0はまだなし
-  uint32_t odo_100m, trip_100m;  // 100m単位
+  uint32_t odo_100m, trip_100m;  // 100m単位。trip_100m、avg_kmh、trip_minは、出している方のトリップの分
+  bool trip_b;                // 出しているのがトリップB
   bool run_show, run_best;    // 0-100の結果を出している間
   uint32_t run_ms100;
   CdiInfo cdi;

@@ -108,6 +108,25 @@ static void rest() {
     const uint32_t o = b.v.odo_100m; CHECK(b.ask("MT,5") == "MA,5", "-"); b.run(0.1, 0.0); CHECK(b.v.trip_100m == 0 && b.v.odo_100m == o, "%u %u", b.v.trip_100m, b.v.odo_100m);
     b.run(5, 30.0); CHECK(b.ask("MT,6") == "ME,6,5", "走行中のリセット"); CHECK(b.set(10, 1) == "ME,7,5", "走行中のオド変更"); CHECK(b.set(1, 0) == "MA,7", "表示の切り替えは走行中もできる"); CHECK(b.set(3, 6000) == "ME,7,5", "-"); }
   { Bike b(0); b.rpm = 1500; b.run(1, 0.0); CHECK(b.ask("MT,1") == "ME,1,5", "速度が分からずエンジンが回っている時"); b.rpm = 0; b.run(1, 0.0); CHECK(b.ask("MT,1") == "MA,1", "-"); }
+  puts("トリップB: Aと別々に数えて、別々に0に戻る");
+  { auto md = [](Bike& b) { b.out.clear(); b.run(0.5, 0.0); std::vector<int> v; const size_t p = b.out.rfind("$MD,d,"), e = b.out.find('*', p); if (p == std::string::npos || e == std::string::npos) return v; std::string l = b.out.substr(p + 6, e - p - 6) + ","; for (size_t i = 0, j; (j = l.find(',', i)) != std::string::npos; i = j + 1) v.push_back(atoi(l.substr(i, j - i).c_str())); return v; };
+    Bike b(6); b.set(10, 254378); b.run(120, 60.0); b.run(3, 0.0); auto v = md(b); CHECK(v.size() == 18, "項目%zu個", v.size()); if (v.size() != 18) return;
+    CHECK(v[2] >= 19 && v[2] <= 21 && v[15] == v[2] && abs(v[16] - 60) <= 1 && v[17] == v[12] && v[12] >= 1, "A%d B%d 平均%d 時間%d", v[2], v[15], v[16], v[17]);
+    const int odo = v[1], a0 = v[2]; CHECK(b.ask("MT,5,1") == "MA,5", "-"); v = md(b); CHECK(v[15] == 0 && v[16] == 0 && v[17] == 0 && v[2] == a0 && v[1] == odo && v[12] >= 1, "Bだけ消えない A%d B%d", v[2], v[15]);
+    b.run(60, 60.0); b.run(3, 0.0); v = md(b); CHECK(abs(v[15] - 10) <= 1 && abs(v[2] - 30) <= 1, "A%d B%d", v[2], v[15]);
+    CHECK(b.ask("MT,5,0") == "MA,5", "-"); v = md(b); CHECK(v[2] == 0 && v[12] == 0 && abs(v[15] - 10) <= 1 && abs(v[16] - 60) <= 1, "Aだけ消えない A%d B%d", v[2], v[15]);
+    b.run(60, 60.0); b.run(3, 0.0); CHECK(b.ask("MT,5") == "MA,5", "-"); v = md(b); CHECK(v[2] == 0 && abs(v[15] - 20) <= 1, "番号だけの命令はA A%d B%d", v[2], v[15]);
+    CHECK(b.ask("MT,5,2") == "ME,5,3" && b.ask("MT,5,-1") == "ME,5,3" && b.ask("MT,5,x") == "ME,5,1", "おかしな番号"); v = md(b); CHECK(abs(v[15] - 20) <= 1, "おかしな番号でBが消えた");
+    b.run(5, 30.0); const uint32_t bf = b.m.saved().trip_b_from_m; CHECK(b.ask("MT,6,1") == "ME,6,5" && b.m.saved().trip_b_from_m == bf, "走行中のBのリセット");
+    b.run(3, 0.0); v = md(b); Bike c(6); c.t = 1; c.m.power_on(1, &b.flash); auto w = md(c); CHECK(!c.m.load_failed() && w[15] == v[15] && w[17] == v[17] && w[2] == v[2] && w[1] == v[1], "電源で変わった B%d→%d", v[15], w[15]);
+    puts("  前の版の保存を読む");
+    Saved o = b.flash; o.ver = 2; o.trip_b_from_m = 0; o.trip_b_ms = 0; o.crc = crc16((const uint8_t*)&o, (int)sizeof(Saved) - 2); Bike d(6); d.t = 1; d.m.power_on(1, &o); w = md(d);
+    CHECK(!d.m.load_failed() && w[1] == v[1] && w[2] == v[2] && w[12] == v[12] && w[15] == 0 && w[17] == 0, "オド%d→%d A%d→%d B%d", v[1], w[1], v[2], w[2], w[15]);
+    d.run(60, 60.0); d.run(3, 0.0); w = md(d); CHECK(abs(w[15] - 10) <= 1 && d.flash.ver == 3 && d.flash.odo_add_mm == o.odo_add_mm && d.flash.nrun == o.nrun && d.flash.wheel_mm == o.wheel_mm, "引き継いだ後のB%d 版%d", w[15], d.flash.ver);
+    o.ver = 4; o.crc = crc16((const uint8_t*)&o, (int)sizeof(Saved) - 2); d.m.power_on(d.t, &o); CHECK(d.m.load_failed(), "知らない版を使った");
+    o.ver = 2; o.crc ^= 1; d.m.power_on(d.t, &o); CHECK(d.m.load_failed(), "壊れた前の版を使った"); }
+  { Bike b(6); Saved s = b.m.saved(); s.dist_mm = 999999000000ull; s.trip_from_mm = 0; s.trip_b_from_m = 5; s.trip_ms = s.trip_b_ms = 4000000000u; s.odo_add_mm = 0; s.crc = crc16((const uint8_t*)&s, (int)sizeof(Saved) - 2); b.m.power_on(b.t, &s); b.out.clear(); b.run(1, 0.0); CHECK(!b.m.load_failed(), "-");
+    size_t p = 0, longest = 0; while ((p = b.out.find('$', p)) != std::string::npos) { const size_t e = b.out.find('\n', p); if (e == std::string::npos) break; longest = std::max(longest, e - p + 1); p = e; } printf("  一番大きい値の時の報告は%zu字\n", longest); CHECK(longest > 60 && longest < 200, "%zu", longest); CHECK(b.ask("MT,1,1") == "MA,1" && b.m.saved().trip_b_from_m == 999999000u, "%u", b.m.saved().trip_b_from_m); }
   puts("0-100の記録");
   { Bike b(6); CHECK(b.ask("MC,1,1798500000") == "MA,1", "-"); b.launch(); CHECK(b.m.saved().nrun == 1, "%d件", b.m.saved().nrun); const Run r = b.m.saved().run[0];
     const double tr = 9 * log(118.0 / 18), t6 = 9 * log(118.0 / 58); CHECK(fabs(r.ms100 / 1000.0 - tr) < 0.15 && fabs(r.ms60 / 1000.0 - t6) < 0.15, "本当%.2f %.2f 記録%.2f %.2f", t6, tr, r.ms60 / 1000.0, r.ms100 / 1000.0);
@@ -171,6 +190,65 @@ static void rest() {
     b.set(14, 0); b.run(0.1, 0.0); CHECK(b.v.range_km == 0, "-"); b.run(60, 60.0); CHECK(b.v.range_km == 0 && b.v.fuel, "0より下 %d", b.v.range_km); CHECK(b.set(14, 41) != "MA,7", "-"); }
   { Bike b(6); b.run(0.8, 0.0); CHECK(b.v.turn_l && b.v.turn_r && b.v.beam && b.v.neutral && b.v.oil && b.v.fuel && b.v.water_lamp && b.v.volt_lamp && b.v.ign, "電源を入れた時に全部点かない"); b.run(2, 0.0); CHECK(!b.v.turn_l && !b.v.turn_r && !b.v.beam && !b.v.neutral && !b.v.oil && !b.v.fuel, "消えない");
     b.in.turn_l = true; b.run(0.05, 0.0); CHECK(b.v.turn_l && !b.v.turn_r, "-"); b.in.oil_low = true; b.run(1, 0.0); CHECK(!b.v.oil, "揺れで点いた"); b.run(1.5, 0.0); CHECK(b.v.oil, "オイルが点かない"); b.in.oil_low = false; b.run(2, 0.0); CHECK(b.v.oil, "すぐ消えた"); b.run(2.5, 0.0); CHECK(!b.v.oil, "消えない"); }
+  puts("トリップAと給油までの距離の連動: どこから戻しても両方戻る。Bは単独");
+  { auto away = [](Bike& b) { b.run(3, 0.0); b.set(13, 100); b.run(130, 100.0); b.run(3, 0.0); };        // 3.6kmほど走って止まる
+    auto left = [](Bike& b) { return b.v.range_km; };
+    for (const char* c : {"MT,7", "MT,7,0", "MF,7"}) { Bike b(6); away(b); const Saved o = b.m.saved(); CHECK(left(b) < 97 && b.v.trip_100m > 30 && o.trip_from_mm == o.fuel_from_mm, "%d", left(b)); CHECK(b.ask(c) == "MA,7", "%s", c); b.run(0.1, 0.0); const Saved& n = b.m.saved();
+      CHECK(left(b) == 100 && b.v.trip_100m == 0 && b.v.trip_min == 0 && n.trip_from_mm == n.fuel_from_mm && n.trip_b_from_m == o.trip_b_from_m && n.trip_b_ms == o.trip_b_ms && n.dist_mm == o.dist_mm, "%sで両方戻らない %d", c, left(b)); }
+    { Bike b(6); away(b); const int l = left(b); const uint32_t t = b.v.trip_100m; CHECK(b.ask("MT,7,1") == "MA,7", "-"); b.run(0.1, 0.0); CHECK(left(b) == l && b.v.trip_100m == t && b.m.saved().trip_b_ms == 0, "Bを戻したら給油かAが動いた");
+      CHECK(b.set(14, 40) == "MA,7", "-"); b.run(0.1, 0.0); CHECK(left(b) == 40 && b.v.trip_100m == t, "残りを直接入れたらAが動いた"); b.run(75, 100.0); b.run(3, 0.0); CHECK((left(b) == 37 || left(b) == 38) && b.v.trip_100m > t, "残りを入れた後の数え方 %d", left(b));   // 満タンでない給油
+      CHECK(b.set(13, 120) == "MA,7", "-"); b.run(0.1, 0.0); CHECK(left(b) == 57 || left(b) == 58, "満タンの距離を変えた時 %d", left(b)); b.set(14, 0); b.run(0.1, 0.0); CHECK(left(b) == 0 && b.v.fuel, "-"); b.ask("MT,7"); b.run(0.1, 0.0); CHECK(left(b) == 120 && !b.v.fuel && b.v.trip_100m == 0, "残りを入れた後にAを戻すと満タンにならない %d", left(b)); }
+    { Bike b(6); away(b); const Saved o = b.m.saved(); b.run(1, 50.0); CHECK(b.ask("MF,7") == "ME,7,5" && b.ask("MT,7") == "ME,7,5" && b.m.saved().fuel_from_mm == o.fuel_from_mm && b.m.saved().trip_from_mm == o.trip_from_mm, "走行中に動いた"); }
+    for (int ver : {2, 3}) { Bike b(6); away(b); Saved s = b.m.saved(); s.ver = (uint16_t)ver; s.trip_from_mm = s.dist_mm - 86300000 % s.dist_mm; s.fuel_from_mm = s.dist_mm - 2000000; s.crc = crc16((const uint8_t*)&s, (int)sizeof s - 2);                    // 連動する前の保存: 別々のまま読み、次に戻した時からそろう
+      b.m.power_on(b.t, &s); b.run(2, 0.0); CHECK(!b.m.load_failed() && b.m.saved().trip_from_mm == s.trip_from_mm && left(b) == 98 && !b.v.trip_b && b.m.saved().trip_ms == s.trip_ms, "版%dの保存 %d", ver, left(b)); b.ask("MT,7"); b.run(0.1, 0.0); CHECK(left(b) == 100 && b.v.trip_100m == 0, "-"); }
+    { Bike b(6); Saved s = b.m.saved(); s.trip_sel = 7; s.crc = crc16((const uint8_t*)&s, (int)sizeof s - 2); b.m.power_on(b.t, &s); b.run(1, 0.0); CHECK(!b.v.trip_b && !b.m.load_failed(), "おかしい値"); } }
+  puts("ハンドルのボタン: 1回で標準とスポーツ、2回で出すトリップ、長押しで離すと出ているトリップ。弾み、断線、ショート、ばたつきでは何も起きない");
+  { auto L = [](Bike& b) { return b.m.saved().layout; };
+    auto fresh = [](Bike& b) { b.run(3, 0.0); b.run(20, 60.0); b.ask("MT,7,1"); b.run(3, 0.0); b.ask("MT,7,1"); b.run(20, 60.0); b.run(3, 0.0); };   // AとBに違う距離を入れて止まる
+    auto hold = [](Bike& b, double s, double k = 0) { b.in.button = true; b.run(s, k); b.in.button = false; b.run(0.5, k); };
+    auto twice = [](Bike& b, double k = 0) { b.in.button = true; b.run(0.12, k); b.in.button = false; b.run(0.15, k); b.in.button = true; b.run(0.12, k); b.in.button = false; b.run(0.5, k); };
+    const int R = (int)Layout::Ride, S = (int)Layout::Sport;
+    auto same = [](const Saved& a, const Saved& b) { return a.layout == b.layout && a.trip_sel == b.trip_sel && a.trip_from_mm == b.trip_from_mm && a.fuel_from_mm == b.fuel_from_mm && a.trip_b_from_m == b.trip_b_from_m && a.trip_ms == b.trip_ms && a.trip_b_ms == b.trip_b_ms; };
+    { Bike b(6); fresh(b); const Saved o = b.m.saved(); const uint32_t ta = b.v.trip_100m; CHECK(ta > 5 && L(b) == R && !b.v.trip_b, "-");
+      hold(b, 0.15); CHECK(L(b) == S && b.v.trip_100m == ta, "1回で替わらない %d", L(b)); hold(b, 0.5); CHECK(L(b) == R && same(o, b.m.saved()), "戻らない");
+      hold(b, 1.1); CHECK(same(o, b.m.saved()), "中途半端な長さで動いた");
+      twice(b); const uint32_t tb = b.v.trip_100m; CHECK(b.v.trip_b && tb < ta && tb > 1 && L(b) == R && b.v.trip_min == (int)(o.trip_b_ms / 60000) && b.v.avg_kmh > 40, "2回でBに替わらない %u %u", ta, tb);
+      b.out.clear(); b.run(0.5, 0.0); { char w[40]; snprintf(w, sizeof w, "$MD,d,0,%u,%u,", b.v.odo_100m, ta); CHECK(b.out.find(w) != std::string::npos, "本体にBを出すと、スマホのAが変わる"); }
+      b.run(1.5, 0.0); CHECK(b.flash.trip_sel == 1, "選んだ方が保存されない"); { Bike c(6); c.m.power_on(c.t, &b.flash); c.run(2, 0.0); CHECK(c.v.trip_b && c.v.trip_100m == tb, "電源で選んだ方が消えた"); }
+      b.in.button = true; b.run(2, 0.0); CHECK(b.v.trip_100m == tb, "離す前に戻った"); b.in.button = false; b.run(0.1, 0.0);
+      { const Saved& n = b.m.saved(); CHECK(b.v.trip_100m == 0 && b.v.trip_min == 0 && n.trip_b_ms == 0 && n.trip_from_mm == o.trip_from_mm && n.fuel_from_mm == o.fuel_from_mm && n.trip_ms == o.trip_ms, "Bの長押しでBだけ戻らない"); }
+      b.run(0.5, 0.0); twice(b); CHECK(!b.v.trip_b && b.v.trip_100m == ta, "Aに戻らない"); const uint32_t odo = b.v.odo_100m; b.set(14, 50); hold(b, 2);
+      { const Saved& n = b.m.saved(); CHECK(b.v.trip_100m == 0 && b.v.range_km == b.m.config().fuel_km && n.trip_from_mm == n.fuel_from_mm && b.v.odo_100m == odo && L(b) == R, "Aの長押しで給油の距離と一緒に戻らない %d", b.v.range_km); }
+      b.run(1.5, 0.0); CHECK(b.flash.trip_from_mm == b.m.saved().trip_from_mm, "保存されない"); }
+    { Bike b(6); fresh(b); b.set(1, 0); hold(b, 0.2); CHECK(L(b) == R, "数字一覧から標準へ行かない"); b.set(1, 2); hold(b, 0.2); CHECK(L(b) == R, "CDIの表示から標準へ行かない"); for (int l : {0, 2, 3}) { b.set(1, l); const bool w = b.v.trip_b; twice(b); CHECK(b.v.trip_b != w && L(b) == l, "表示%dで2回押しが効かない", l); } }
+    { Bike b(6); fresh(b); const Saved o = b.m.saved(); b.in.button = true; b.run(0.12, 0.0); b.in.button = false; b.run(0.15, 0.0); hold(b, 2); CHECK(same(o, b.m.saved()), "1回押してからの長押しで何か起きた");
+      b.run(2, 0.0); for (int i = 0; i < 5; i++) { b.in.button = true; b.run(0.1, 0.0); b.in.button = false; b.run(0.12, 0.0); } b.run(1, 0.0); CHECK(b.m.saved().layout == o.layout && b.m.saved().trip_from_mm == o.trip_from_mm, "連打で表示が替わった");
+      b.run(5, 0.0); const bool w = b.v.trip_b; twice(b); b.in.button = true; b.run(1.8, 0.0); b.in.button = false; b.run(0.5, 0.0); CHECK(b.v.trip_b != w && b.v.trip_100m == 0, "2回押しのすぐ後の長押しが効かない"); }
+    { Bike b(6); fresh(b); b.in.button = true; b.run(0.1, 0.0); b.in.button = false; b.run(0.25, 0.0); CHECK(L(b) == R, "2回目を待たずに替わった"); b.run(0.15, 0.0); CHECK(L(b) == S, "1回押しの反応が0.4秒より遅い"); }
+    { Bike b(6); fresh(b); b.run(2, 40.0); const Saved o = b.m.saved(); hold(b, 0.2, 40); CHECK(L(b) == S, "走行中に表示が替わらない"); twice(b, 40); CHECK(b.v.trip_b, "走行中にA/Bが替わらない"); twice(b, 40); hold(b, 2.5, 40); auto kept = [&] { const Saved& n = b.m.saved(); return n.trip_from_mm == o.trip_from_mm && n.fuel_from_mm == o.fuel_from_mm && n.trip_b_from_m == o.trip_b_from_m; }; CHECK(kept(), "走行中にトリップが戻った");
+      b.in.button = true; b.run(0.5, 40.0); b.run(3, 0.0); b.in.button = false; b.run(0.5, 0.0); CHECK(kept(), "走りながら押し始めて、止まってから離したら戻った");
+      b.in.button = true; b.run(1.8, 0.0); b.run(0.6, 20.0); b.in.button = false; b.run(0.5, 20.0); CHECK(kept(), "押している間に走り出したのに戻った"); }
+    { Bike b(6); fresh(b); const Saved o = b.m.saved(); b.set(9, 0); b.rpm = 1500; b.run(1, 0.0); hold(b, 2); CHECK(b.m.saved().trip_from_mm == o.trip_from_mm, "速度が分からず、エンジンが回っているのに戻った"); b.rpm = 0; b.run(3, 0.0); hold(b, 2); CHECK(b.v.trip_100m == 0, "エンジンを止めても戻せない"); }
+    for (int l : {1, 3}) { Bike b(6); b.set(1, l); b.run(3, 0.0); b.run(17.5, [](double x) { return 118 * (1 - exp(-x / 9)); }); b.run(3, [](double x) { return std::max(0.0, 100 - 40 * x); }); const Saved o = b.m.saved(); for (int i = 0; i < 40 && b.v.speed; i++) b.run(0.1, 0.0); if (b.v.run_show) { hold(b, 1.7); const bool done = b.m.saved().trip_from_mm != o.trip_from_mm; CHECK(done == (l == 1), "0-100の結果が出ている間の長押し 表示%d", l); } else CHECK(false, "結果が出ていない"); }
+    { Bike b(6); fresh(b); const Saved o = b.m.saved(); const int n = b.saves; b.run(600, 0.0); CHECK(same(o, b.m.saved()) && b.saves <= n + 1, "ボタンなしで動いた"); }                    // 付いていない、断線
+    { Bike b(6); fresh(b); const Saved o = b.m.saved(); b.in.button = true; b.run(600, 0.0); CHECK(same(o, b.m.saved()), "ショートで動いた"); b.in.button = false; b.run(0.5, 0.0); CHECK(same(o, b.m.saved()), "ショートが直った時に動いた");
+      hold(b, 0.2); CHECK(L(b) == R, "直ってすぐ受け付けた"); b.run(4, 0.0); hold(b, 0.2); CHECK(L(b) == S, "落ち着いても受け付けない"); }
+    { Bike b(6); fresh(b); const Saved o = b.m.saved(); b.in.button = true; b.run(0.12, 0.0); b.in.button = false; b.run(0.1, 0.0); b.in.button = true; b.run(30, 0.0); b.in.button = false; b.run(2, 0.0); CHECK(same(o, b.m.saved()), "1回目の後にショートして動いた"); }
+    for (double s : {0.2, 2.0, 5.0}) { Bike b(6); fresh(b); const Saved sv = b.m.saved(); Saved w = sv; w.crc = crc16((const uint8_t*)&w, (int)sizeof w - 2); b.in.button = true; b.m.power_on(b.t, &w); b.run(s, 0.0); b.in.button = false; b.run(0.4, 0.0); CHECK(!b.m.load_failed() && same(sv, b.m.saved()), "押したまま電源を入れたら動いた %g秒", s); b.run(0.8, 0.0); hold(b, 0.2); CHECK(L(b) == S, "そのあと使えない"); }
+    { int bad[3] = {}, miss[3] = {}; srand(21);                                                             // 弾み: 押す時と離す時に最大20msばたつく。読む間隔は8〜20ms
+      for (int i = 0; i < 9000; i++) { Config c; Button k(c); k.reset(); uint64_t t = 1000; const int kind = i % 3; int got[4] = {};
+        const uint64_t p = 1000000 + (uint64_t)(rnd() * 50000), h = kind == 2 ? 1700000 + (uint64_t)(rnd() * 3000000) : 100000 + (uint64_t)(rnd() * 400000), g = 100000 + (uint64_t)(rnd() * 140000), h2 = 100000 + (uint64_t)(rnd() * 300000);
+        const uint64_t e[4] = {p, p + h, p + h + g, p + h + g + h2}; const int ne = kind == 1 ? 4 : 2;
+        while (t < e[ne - 1] + 900000) { t += 8000 + (uint64_t)(rnd() * 12000); bool low = false; for (int q = 0; q < ne; q++) { if (t >= e[q]) low = !(q & 1); } for (int q = 0; q < ne; q++) if (t >= e[q] && t < e[q] + 20000) low = rnd() < 0.5; got[k.update(t, low)]++; }
+        const int want = kind == 0 ? Button::Short : kind == 1 ? Button::Double : Button::Long; int other = 0; for (int q = 1; q < 4; q++) if (q != want) other += got[q];
+        if (got[want] > 1 || other) bad[kind]++; else if (!got[want]) miss[kind]++; }
+      printf("  弾みのある操作を3000回ずつ（1回、2回、長押し）: 取り違え %d %d %d、取りこぼし %d %d %d\n", bad[0], bad[1], bad[2], miss[0], miss[1], miss[2]); CHECK(bad[0] + bad[1] + bad[2] < 10 && miss[0] < 30 && miss[1] < 60 && miss[2] < 30, "-"); CHECK(!bad[0] && !bad[2], "1回か長押しの取り違え"); }
+    { int e1 = 0; srand(22); Config c; Button k(c); k.reset(); uint64_t t = 1000; for (int i = 0; i < 2000000; i++) { t += 8000 + (uint64_t)(rnd() * 12000); e1 += k.update(t, rnd() < 0.02) != Button::None; } printf("  読むたびに2%%でノイズが当たる、約8時間: 動いた回数%d\n", e1); CHECK(!e1, "%d", e1); }
+    for (double hz : {3.0, 10.0, 50.0}) { int n[4] = {}; srand(23); Config c; Button k(c); k.reset(); uint64_t t = 1000; double nx = 0; bool low = false;                                                                          // こすれた線が振動でGNDに触れたり離れたり
+      for (int i = 0; i < 500000; i++) { t += 8000 + (uint64_t)(rnd() * 12000); while ((double)t / 1e6 > nx) { low = !low; nx += -log(1 - rnd()) / hz; } n[k.update(t, low)]++; }
+      printf("  1秒に%g回の割合で触れたり離れたり、約2時間: 1回%d、2回%d、長押し%d\n", hz / 2, n[1], n[2], n[3]); CHECK(!n[3], "ばたつきで長押し %d", n[3]); CHECK(n[1] + n[2] < 30, "%d %d", n[1], n[2]); }
+    { Config c; Button k(c); k.reset(); uint64_t t = 1000; int e = 0; for (int i = 0; i < 100; i++) e += k.update(t += 15000, false) != 0; for (int i = 0; i < 10; i++) e += k.update(t += 15000, true) != 0; t += 400000; for (int i = 0; i < 100; i++) e += k.update(t += 15000, i < 80) != 0; CHECK(!e, "見ていない間をはさんだ押しを数えた"); }
+    { Config c; Button k(c); k.reset(); uint64_t t = 1000; int e = 0; for (int i = 0; i < 1000; i++) e += k.update(t += 15000, i > 60 && i % 60 < 10) == Button::Short; CHECK(e == 15 || e == 16, "0.9秒ごとの1回押しを取りこぼす %d", e); } }
   puts("XIAOの仕分け: メーター宛てはCDIに1文字も流れない、CDI宛ては1文字も変わらない");
   { srand(6); LineSplit s; std::string src, cdi, met, wc, wm; for (int i = 0; i < 20000; i++) { std::string l; if (rnd() < 0.5) { l = frame("MS," + std::to_string(i) + ",3,6000"); wm += l; } else { l = "W," + std::to_string(i) + ",1"; for (int k = 0; k < 31; k++) l += "," + std::to_string(rand() % 300); l = frame(l); wc += l; } src += l; if (rnd() < 0.05) src += "ごみ\n"; }
     for (char c : src) if (const int n = s.feed(c)) (to_meter(s.buf()) ? met : cdi).append(s.buf(), (size_t)n);

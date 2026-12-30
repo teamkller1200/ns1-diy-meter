@@ -246,7 +246,7 @@ void distance(Pen& p, const View& v, float xl, float xr, float y) {
   p.text(F_LABEL16, xl, y, "ODO", 0, T.sub);
   put(s, (int)(v.odo_100m / 10));
   p.text(F_VAL28, xr, y, s, 2, T.ink);
-  p.text(F_LABEL16, xl, y + 36, "TRIP", 0, T.sub);
+  p.text(F_LABEL16, xl, y + 36, v.trip_b ? "TRIP B" : "TRIP A", 0, T.sub);
   fmt_x10(s, (int)v.trip_100m);
   p.text(F_VAL28, xr, y + 36, s, 2, T.ink);
 }

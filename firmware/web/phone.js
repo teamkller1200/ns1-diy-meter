@@ -23,6 +23,7 @@ background:var(--bg);color:var(--ink);font:18px/1.45 "Hiragino Sans","Noto Sans 
 .ph summary::after{content:"開く";margin-left:auto;color:var(--sub);font-weight:400;font-size:15px}.ph details[open] summary::after{content:"閉じる"}
 .ph .st{display:grid;grid-template-columns:1fr 64px 92px 64px;gap:8px;align-items:center}.ph .st output{text-align:center}
 .ph input{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:14px;min-height:64px;padding:8px 12px;width:100%}
+.ph .tr{display:grid;justify-items:center;align-content:center;gap:1px;padding:4px 6px;line-height:1.2}.ph .tr span,.ph .tr i{font-size:14px;font-style:normal;font-weight:400;color:var(--sub)}.ph .tr b{font-size:24px;line-height:1.1;white-space:nowrap}.ph .tr small{font-size:14px;margin-left:3px}.ph .tr i{font-weight:700;color:inherit}.ph .tr[data-h],.ph .tr[data-h]:active{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1b0502)}.ph .tr[data-h] span{color:inherit}
 .ph .msg{padding:12px 14px;border-radius:14px;background:var(--sel);outline:2px solid var(--red)}
 @media(max-width:480px){.ph .st{grid-template-columns:64px 1fr 64px}.ph .st>:first-child{grid-column:1/-1}.ph .big{font-size:28px}}`;
 const FAULT={128:'コンデンサの電圧が高すぎて昇圧を止めた',1024:'サイリスタが切れず充電できない',1:'走行中にピックアップの信号が切れた',16:'12Vが低いので点火を止めている',8:'使用中のカーブが壊れて見本に替わった',4:'保存データが壊れていた',64:'割り込みが遅れて点火を1回やめた',2:'点火の基準がノイズで乱れた',512:'後から来るパルス(D7)が来ていない',256:'停止入力が入っている',32:'電源が切れずに再起動した'};
@@ -34,10 +35,10 @@ root.classList.add('ph');
 root.innerHTML=`<style>${css}</style>
 <div class="msg" role="alert" data-k="msg" hidden></div>
 <p data-k="run" hidden>走行中なので、変えられるのは表示と明るさだけです。</p>
-<section><div class="two"><div><p class="s">オド</p><p class="n big"><span data-k="odo">--</span><small> km</small></p></div><div><p class="s">トリップ</p><p class="n big"><span data-k="trip">--</span><small> km</small></p></div></div>
-<div class="two"><div><p class="s">平均速度</p><p class="n"><b data-k="avg">--</b> km/h</p></div><div><p class="s">走行時間</p><p class="n"><b data-k="tm">--</b></p></div></div>
-<button data-k="treset">トリップを0に戻す</button></section>
-<section><h2>給油</h2><p>あと <b class="n" data-k="left">--</b> km くらい</p><button data-k="fuel">満タンにした</button></section>
+<section><div data-k="odob"><p class="s">オド</p><p class="n big"><span data-k="odo">--</span><small> km</small></p></div>
+<div class="two" data-k="trips"><button class="tr" data-k="ta"><span>トリップA</span><b class="n"><em data-k="trip" style="font-style:normal">--</em><small>km</small></b><i></i></button><button class="tr" data-k="tb" hidden><span>トリップB</span><b class="n"><em data-k="tripb" style="font-style:normal">--</em><small>km</small></b><i></i></button></div>
+<div class="two" data-k="tinfo"><div><p class="s">Aの平均速度と走行時間</p><p class="n"><b data-k="avg">--</b> km/h<br><b data-k="tm">--</b></p></div><div data-k="tib" hidden><p class="s">Bの平均速度と走行時間</p><p class="n"><b data-k="avgb">--</b> km/h<br><b data-k="tmb">--</b></p></div></div></section>
+<section><h2>給油</h2><p>あと <b class="n" data-k="left">--</b> km くらい</p><button data-k="fuel">満タンにした</button><p class="s" data-k="fn" hidden>トリップAも一緒に0に戻ります。</p></section>
 <section><h2>0-100km/h</h2><p data-k="runs" role="status">--</p><ol data-k="list"></ol><button data-k="clear" hidden>記録を全部消す</button></section>
 <section><h2>CDI</h2><p data-k="cst" class="s">CDIの報告を待っています。</p><dl data-k="cdi" hidden></dl></section>
 <section><h2>メーターの表示</h2><div class="two" data-k="lay"><button data-v="1">標準</button><button data-v="3">スポーツ</button><button data-v="0">数字一覧</button><button data-v="2">CDI</button></div>
@@ -60,7 +61,7 @@ function ask(cmd,...a){                              // 返事が来るまで次
   const r=chain.then(run);chain=r.catch(()=>{});return r}
 function feed(t){buf+=t;let i;while((i=buf.indexOf('\n'))>=0){const m=/\$([^$*]*)\*([0-9A-F]{4})\r?$/.exec(buf.slice(0,i));buf=buf.slice(i+1);if(m&&crc(m[1])===m[2])got(m[1].split(','))}if(buf.length>4000)buf=''}
 function got(f){
-  if(f[0]==='MD'){const n=f.slice(2).map(Number);d={v:n[0],odo:n[1],trip:n[2],peak:n[3],st:n[4],ms:n[5],nrun:n[6],top:n[7],lay:n[8],dim:n[9],clk:n[10],avg:n[11],tm:n[12],left:n[13]};lastAt=performance.now();status();const k=d.nrun+'/'+d.top;if(cfg&&k!==sig){sig=k;readRuns()}return}
+  if(f[0]==='MD'){const n=f.slice(2).map(Number);d={v:n[0],odo:n[1],trip:n[2],peak:n[3],st:n[4],ms:n[5],nrun:n[6],top:n[7],lay:n[8],dim:n[9],clk:n[10],avg:n[11],tm:n[12],left:n[13],trb:n[15],avb:n[16],tmb:n[17]};lastAt=performance.now();status();const k=d.nrun+'/'+d.top;if(cfg&&k!==sig){sig=k;readRuns()}return}
   if(f[0]==='T'){cdi={rpm:+f[2],adv:+f[3],slot:+f[4],st:+f[5],fault:parseInt(f[6],16),bat:+f[7],cap:+f[8],miss:+f[9],noise:+f[10]};cdiAt=performance.now();return}
   if(f[0][0]!=='M')return;
   const w=wait.get(f[1]);if(w){wait.delete(f[1]);w(f)}
@@ -75,9 +76,14 @@ async function readCfg(){const f=await ask('MG');cfg={1:+f[3],2:+f[4],3:+f[5],4:
 async function readRuns(){const n=d.nrun,o=[];try{for(let i=0;i<n;i++){const f=await ask('MR',i);o.push({id:+f[3],min:+f[4],a:+f[5],b:+f[6]})}recs=o}catch{sig=''}list()}
 async function act(p){say('');try{await p()}catch(e){say(e.message+'。')}}
 const km=v=>(Math.floor(v/10)).toLocaleString('en')+'.'+v%10,sec=m=>(m/1000).toFixed(2);
+const hm=m=>Math.floor(m/60)+'時間'+m%60+'分';
 const moving=()=>d&&d.v>0;
+const names=[];                                     // トリップのボタンの下の言葉を書き直す関数
 function status(){
-  $('odo').textContent=d?km(d.odo):'--';$('trip').textContent=d?km(d.trip):'--';$('avg').textContent=d&&d.avg||'--';$('tm').textContent=d?Math.floor(d.tm/60)+'時間'+d.tm%60+'分':'--';$('left').textContent=d&&d.v>=0?d.left:'--';$('peak').textContent=d&&d.peak?d.peak+' 回転':'--';
+  $('odo').textContent=d?km(d.odo):'--';$('trip').textContent=d?km(d.trip):'--';$('avg').textContent=d&&d.avg||'--';$('tm').textContent=d?hm(d.tm):'--';
+  if(d){const b=d.trb!==undefined;$('tb').hidden=$('tib').hidden=$('fn').hidden=!b;if(b){$('tripb').textContent=km(d.trb);$('avgb').textContent=d.avb||'--';$('tmb').textContent=hm(d.tmb)}}else{$('tripb').textContent=$('avgb').textContent=$('tmb').textContent='--'}   // Bを送ってこない古いメーターでは、Bを出さない（古いメーターにBの命令を送るとAが消えるため）。給油と連動するのも、Bを送ってくるメーターから
+  for(const f of names)f();
+  $('left').textContent=d&&d.v>=0?d.left:'--';$('peak').textContent=d&&d.peak?d.peak+' 回転':'--';
   $('runs').textContent=!d?'--':d.v<0?'速度のセンサーが付くと計れます。':d.st===1?'準備OK。発進すると自動で計ります。':d.st===2?'計測中 '+(d.ms/1000).toFixed(1)+' 秒':d.v>0?'一度止まると、次の発進から計れます。':'もう少しで準備できます。';
   const lk=!on||!cfg||!d,mv=moving();
   for(const b of root.querySelectorAll('button,input'))b.disabled=lk||(mv&&!b.closest('[data-k=lay],[data-k=dim]')&&b!==$('preset'))||b.dataset.off==='1';
@@ -100,7 +106,12 @@ function draw(){
   if(cfg)$('set').innerHTML=SET.map(([k,n,u,,lo,hi,f])=>{const v=cfg[k],L=k===4?Math.max(lo,cfg[3]+1200):lo,H=k===3?cfg[4]-1200:hi;return`<div class="st"><span>${n}</span><button data-s="${k}" data-d="-1" data-off="${v<=L?1:0}" aria-label="${n}を下げる">−</button><output class="n">${f?(v/10).toFixed(1):v}<br><small class="s">${u}</small></output><button data-s="${k}" data-d="1" data-off="${v>=H?1:0}" aria-label="${n}を上げる">＋</button></div>`}).join('');
   status()}
 function twice(b,t,fn){let h=0;const lab=b.textContent;b.onclick=()=>{if(h){clearTimeout(h);h=0;b.textContent=lab;act(fn)}else{b.textContent=t;h=setTimeout(()=>{h=0;b.textContent=lab},3000)}}}
-twice($('treset'),'もう一度押すと0になります',()=>ask('MT'));
+// トリップのボタン: 1回目で「もう一度押す」に変わり、3秒以内の2回目で0に戻る。触れた弾みの二度押し（0.4秒以内）は数えない。もう片方を押すと、先の方は取り消し。Aは給油までの距離も一緒に戻るので、そう書く
+const calm=[];
+for(const[k,...a]of[['ta'],['tb',1]]){const b=$(k),t=b.querySelector('i'),fuel=()=>k==='ta'&&!$('tb').hidden,lab=()=>fuel()?'0に戻す（給油も）':'0に戻す';let h=0,at=0,done=0;
+  const off=()=>{clearTimeout(h);h=0;delete b.dataset.h;name()};const name=()=>{const s=h?fuel()?'もう一度（給油も）':'もう一度押す':done?'戻しました':lab();if(t.textContent!==s)t.textContent=s};calm.push(off);names.push(name);name();
+  b.onclick=()=>{const now=performance.now();if(!h){for(const f of calm)f();at=now;b.dataset.h=1;h=setTimeout(off,3000);name();return}if(now-at<400)return;
+    off();act(async()=>{await ask('MT',...a);done=1;name();setTimeout(()=>{done=0;name()},2000)})}}
 twice($('fuel'),'もう一度押すと満タンに戻ります',()=>ask('MF'));
 twice($('clear'),'もう一度押すと全部消えます',()=>ask('MX',0));
 $('preset').onclick=()=>act(()=>ask('MP'));
