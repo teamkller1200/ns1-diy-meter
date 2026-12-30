@@ -24,6 +24,7 @@
 - 0-100km/hの自動計測と記録
 - ウインカー、ハイビーム、ニュートラル、オイル、給油、水温、電圧、点火系の異常のランプ
 - 操作はスマホから（XIAO ESP32C3がBluetoothの橋渡し）。[自作CDI（ns1-diy-cdi）](https://github.com/teamkller1200/ns1-diy-cdi)の点火時期や異常も出せる
+- カーブもメーターも操作できる共通のスマホ画面は、ns1-diy-cdiの[software/web/ns1-cdi.html](https://github.com/teamkller1200/ns1-diy-cdi/blob/main/software/web/ns1-cdi.html)にある。このリポジトリの[firmware/web/phone.html](firmware/web/phone.html)は、メーターの操作だけの画面
 
 ## ハンドルのボタン（付けなくても動く）
 
